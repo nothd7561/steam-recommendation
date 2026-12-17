@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+.ipynb_checkpoints/
+.DS_Store
+*.egg-info/
+
+# Data: ignore everything under data/ except the .gitkeep placeholders
+data/**
+!data/**/
+!data/**/.gitkeep
