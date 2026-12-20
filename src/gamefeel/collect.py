@@ -3,8 +3,10 @@ import pandas as pd
 from pathlib import Path
 from datetime import datetime, timezone
 import os, json, requests, time
+from collections import Counter
 
 file_dir = Path(__file__).resolve().parents[2]
+csv_path = file_dir / "data" / "raw" / "game ids.csv"
 
 def csv_to_df(csv_path:Path):
     """Load a CSV file into a pandas DataFrame."""
@@ -38,8 +40,8 @@ def get_with_retry(url:str):
                 print("Max retries reached. Giving up.")
                 return None
 
-def fetch_one(game_id: int, raw_dir: Path = file_dir / "data" / "raw" / "games"):
-    """Fetch game data from the Steam Store API for a single game ID."""
+def fetch_one(game_id: int, raw_dir: Path, url: str, is_available):
+    """Fetch game data from the API for a single game ID."""
 
     path = raw_dir / f"{game_id}.json"
     #establish the path to save the JSON file for the game data
@@ -53,8 +55,7 @@ def fetch_one(game_id: int, raw_dir: Path = file_dir / "data" / "raw" / "games")
     else: #if the JSON file does not exist, create the necessary directories and save the JSON file
         path.parent.mkdir(parents=True, exist_ok=True)
 
-    url = f"https://store.steampowered.com/api/appdetails?appids={game_id}&cc=us&l=english" #make the request
-
+   
     response = get_with_retry(url)
     #make the request to the Steam Store API for the given game ID, timeout after 30 seconds if no response is received
 
@@ -73,7 +74,7 @@ def fetch_one(game_id: int, raw_dir: Path = file_dir / "data" / "raw" / "games")
 
     path.write_text(json_data) #save the JSON string to a file
 
-    if parsed_data.get(str(game_id), {}).get("success") is True:
+    if is_available(parsed_data, game_id):
         print(f"Fetched data for game ID {game_id} and saved to {path}.")
         label = 'fetched'
     else:
@@ -84,11 +85,27 @@ def fetch_one(game_id: int, raw_dir: Path = file_dir / "data" / "raw" / "games")
 
 
 if __name__ == "__main__":
-    csv_path = file_dir / "data" / "raw" / "game ids.csv"
+    store_check = lambda body, game_id: body.get(str(game_id), {}).get("success") is True
+    steamspy_check = lambda body, game_id: bool(body.get("name"))
+
     df = csv_to_df(csv_path)
     game_ids = get_game_ids(df)
-    label, pull_record = fetch_one(9999999, ) 
-    print(label)
+
+    store_dir = file_dir / "data" / "raw" / "games"
+    counter = Counter()
+    for game in game_ids:
+        url = f"https://store.steampowered.com/api/appdetails?appids={game}&cc=us&l=english"
+        label, _ = fetch_one(game, store_dir, url, store_check)
+        counter[label] += 1
+    print(f"Store results: {dict(counter)}")
+
+    steamspy_dir = file_dir / 'data' / 'raw' / 'steamspy'
+    counter1 = Counter()
+    for game in game_ids:
+        url = f"https://steamspy.com/api.php?request=appdetails&appid={game}"
+        label, _ = fetch_one(game, steamspy_dir, url, steamspy_check)
+        counter1[label] += 1
+    print(f"SteamSpy results: {dict(counter1)}")
 
     
 
