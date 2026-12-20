@@ -21,6 +21,24 @@ def get_game_ids(df: pd.DataFrame):
 
     return game_ids
 
+def get_with_retry(url:str):
+    """Make a GET request to a URL with retries and exponential backoff."""
+
+    for attempt in range(1,6):
+        try:
+            response = requests.get(url, timeout=30)
+            time.sleep(1.5)  # Sleep for 1.5 seconds between requests to avoid rate limiting
+            response.raise_for_status()  #raise an exception for HTTP errors
+            return response
+        
+        except requests.exceptions.RequestException as e:
+            print(f"Attempt {attempt} failed: {e}")
+            if attempt < 5:
+                time.sleep(2 ** attempt)  #exponential backoff
+            else:
+                print("Max retries reached. Giving up.")
+                return None
+
 def fetch_one(game_id:int):
     """Fetch game data from the Steam Store API for a single game ID."""
 
@@ -38,12 +56,11 @@ def fetch_one(game_id:int):
 
     url = f"https://store.steampowered.com/api/appdetails?appids={game_id}&cc=us&l=english" #make the request
 
-    time.sleep(1.5) #wait for 1.5 seconds to avoid hitting the API too quickly
-    response = requests.get(url, timeout=30) 
+    response = get_with_retry(url)
     #make the request to the Steam Store API for the given game ID, timeout after 30 seconds if no response is received
 
-    if response.status_code != 200:
-        print(f"Failed to fetch data for game ID {game_id}. Status code: {response.status_code}")
+    if response is None or response.status_code != 200:
+        print(f"Failed to fetch data for game ID {game_id}. Status code: {response.status_code if response else 'No response'}")
         return "failed", None #return "failed" and None if the request was unsuccessful
 
     parsed_data = response.json() #parse the JSON response
