@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 import os, json, requests, time
 
 file_dir = Path(__file__).resolve().parents[2]
-csv_path = file_dir / "data" / "raw" / "game ids.csv"
 
 def csv_to_df(csv_path:Path):
     """Load a CSV file into a pandas DataFrame."""
@@ -39,10 +38,10 @@ def get_with_retry(url:str):
                 print("Max retries reached. Giving up.")
                 return None
 
-def fetch_one(game_id:int):
+def fetch_one(game_id: int, raw_dir: Path = file_dir / "data" / "raw" / "games"):
     """Fetch game data from the Steam Store API for a single game ID."""
 
-    path = file_dir / "data" / "raw" / "games" / f"{game_id}.json"
+    path = raw_dir / f"{game_id}.json"
     #establish the path to save the JSON file for the game data
 
     if path.exists(): #if the JSON file already exists, skip fetching the data
@@ -85,9 +84,10 @@ def fetch_one(game_id:int):
 
 
 if __name__ == "__main__":
+    csv_path = file_dir / "data" / "raw" / "game ids.csv"
     df = csv_to_df(csv_path)
     game_ids = get_game_ids(df)
-    label, pull_record = fetch_one(9999999) 
+    label, pull_record = fetch_one(9999999, ) 
     print(label)
 
     
