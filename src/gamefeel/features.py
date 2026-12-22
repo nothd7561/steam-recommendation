@@ -1,1 +1,75 @@
 """Stage D: build features."""
+import pandas as pd
+from sklearn.feature_extraction import DictVectorizer
+from gamefeel.clean import load_clean_games
+from pathlib import Path
+from sklearn.feature_extraction.text import TfidfTransformer, TfidfVectorizer
+import sqlite3, math
+
+file_dir = Path(__file__).resolve().parents[2]
+db_path = file_dir / "data" / "processed" / "games.db"
+
+def join_texts(df:pd.DataFrame):
+    """Join the text columns into one column for NLP."""
+    df["text"] = df["short_description_clean"].fillna("") + " " + df["about_clean"].fillna("")
+    return df
+
+def fit_text(df:pd.DataFrame):
+    """Fit a TF-IDF vectorizer to the text column."""
+    vectorizer = TfidfVectorizer(max_features=10000, stop_words="english") #create the object for the ifidf vectorizer
+
+    text_matrix = vectorizer.fit_transform(df["text"]) #fit the text column and transform it into a sparse matrix of TF-IDF features
+    return vectorizer, text_matrix
+
+def load_clean_tags(db_path: Path):
+    """Returns a tuple of (app_id, tag, votes) from the tags_clean table."""
+    conn = sqlite3.connect(db_path)
+    with conn:
+        df = conn.execute("SELECT app_id, tag, votes FROM tags_clean").fetchall()
+    conn.close()
+
+    return df
+
+def weights(vote, mode):
+    if mode == 'binary':
+        return 1 if vote > 0 else 0
+    elif mode == 'raw':
+        return vote
+    elif mode == 'sqrt':
+        return math.sqrt(vote)
+    else:
+        raise ValueError(f"Unknown mode: {mode}")
+
+def build_tag_dicts(tag_rows, mode):
+    """Build a dictionary of tags for each game, with weights based on the specified mode."""
+    tag_dict = {}
+    for app_id, tag, votes in tag_rows:
+        weight = weights(votes, mode)
+        if app_id not in tag_dict:
+            tag_dict[app_id] = {}
+        tag_dict[app_id][tag] = weight
+    return tag_dict
+
+def build_tag_matrix(df, tag_dict):
+    """Build a tag matrix from the tag dictionary and the TF-IDF vectorizer."""
+    ordered = [tag_dict.get(a, {}) for a in df.index]
+
+    dv = DictVectorizer()
+    tfidf = TfidfTransformer()
+
+    counts = dv.fit_transform(ordered)
+    tag_matrix = tfidf.fit_transform(counts)    
+
+    return dv, tfidf, tag_matrix
+
+
+if __name__ == "__main__":
+    df = load_clean_games(db_path)
+    df = join_texts(df)
+    vectorizer, text_matrix = fit_text(df)
+    print(text_matrix.shape)
+    tag_rows = load_clean_tags(db_path)
+    for mode in ["binary", "raw", "sqrt"]:
+        tag_dict = build_tag_dicts(tag_rows, mode)
+        dv, tfidf, tag_matrix = build_tag_matrix(df, tag_dict)
+        print(mode, tag_matrix.shape, tag_matrix.getnnz(axis=1))
