@@ -9,6 +9,8 @@ import sqlite3, math
 file_dir = Path(__file__).resolve().parents[2]
 db_path = file_dir / "data" / "processed" / "games.db"
 
+KEEP_CATEGORIES = {"single-player"}
+
 def join_texts(df:pd.DataFrame):
     """Join the text columns into one column for NLP."""
     df["text"] = df["short_description_clean"].fillna("") + " " + df["about_clean"].fillna("")
@@ -30,6 +32,18 @@ def load_clean_tags(db_path: Path):
 
     return df
 
+def load_attributes(db_path: Path):
+    """Load tables into a list of tuples"""
+
+    conn = sqlite3.connect(db_path)
+
+    with conn:
+        genre_rows = conn.execute("SELECT app_id, description FROM game_genres").fetchall()
+        categories_rows = conn.execute("SELECT app_id, description FROM game_categories").fetchall()
+
+    conn.close()
+    return genre_rows, categories_rows #both are a list of tuples
+
 def weights(vote, mode):
     if mode == 'binary':
         return 1 if vote > 0 else 0
@@ -50,6 +64,24 @@ def build_tag_dicts(tag_rows, mode):
         tag_dict[app_id][tag] = weight
     return tag_dict
 
+def build_attribute_dicts(genre_rows:list, category_rows:list):
+    """Build dictionaries of genres and categories for each game."""
+    attribute_dict = {}
+
+    for game_id, description in genre_rows:
+        if game_id not in attribute_dict:
+            attribute_dict[game_id] = {}
+        attribute_dict[game_id]["genre:" + description.lower()] = 1
+
+    for game_id, description in category_rows:
+        if game_id not in attribute_dict:
+                attribute_dict[game_id] = {}
+        if description.lower() in KEEP_CATEGORIES:
+            attribute_dict[game_id]["category:" + description.lower()] = 1
+
+    return attribute_dict
+        
+
 def build_tag_matrix(df, tag_dict):
     """Build a tag matrix from the tag dictionary and the TF-IDF vectorizer."""
     ordered = [tag_dict.get(a, {}) for a in df.index]
@@ -66,10 +98,17 @@ def build_tag_matrix(df, tag_dict):
 if __name__ == "__main__":
     df = load_clean_games(db_path)
     df = join_texts(df)
+
     vectorizer, text_matrix = fit_text(df)
-    print(text_matrix.shape)
+    print("text", text_matrix.shape)
+
     tag_rows = load_clean_tags(db_path)
     for mode in ["binary", "raw", "sqrt"]:
         tag_dict = build_tag_dicts(tag_rows, mode)
         dv, tfidf, tag_matrix = build_tag_matrix(df, tag_dict)
         print(mode, tag_matrix.shape, tag_matrix.getnnz(axis=1))
+
+    genre_rows, category_rows = load_attributes(db_path)
+    attr_dict = build_attribute_dicts(genre_rows, category_rows)
+    dv_a, tfidf_a, attr_matrix = build_tag_matrix(df, attr_dict)
+    print("attributes", attr_matrix.shape, attr_matrix.getnnz(axis=1))
