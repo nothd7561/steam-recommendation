@@ -6,11 +6,13 @@ from pathlib import Path
 from sklearn.feature_extraction.text import TfidfTransformer, TfidfVectorizer
 import sqlite3, math, json
 from scipy.sparse import save_npz, load_npz
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS 
 
 file_dir = Path(__file__).resolve().parents[2]
 db_path = file_dir / "data" / "processed" / "games.db"
 
 KEEP_CATEGORIES = {"single-player"}
+STOP_WORDS = list(ENGLISH_STOP_WORDS.union({"ll", "ve", "re", "don"}))
 
 def join_texts(df:pd.DataFrame):
     """Join the text columns into one column for NLP."""
@@ -19,7 +21,7 @@ def join_texts(df:pd.DataFrame):
 
 def fit_text(df:pd.DataFrame):
     """Fit a TF-IDF vectorizer to the text column."""
-    vectorizer = TfidfVectorizer(max_features=10000, stop_words="english") #create the object for the ifidf vectorizer
+    vectorizer = TfidfVectorizer(max_features=10000, stop_words=STOP_WORDS) #create the object for the ifidf vectorizer
 
     text_matrix = vectorizer.fit_transform(df["text"]) #fit the text column and transform it into a sparse matrix of TF-IDF features
     return vectorizer, text_matrix
