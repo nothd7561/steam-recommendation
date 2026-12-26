@@ -4,7 +4,8 @@ from sklearn.feature_extraction import DictVectorizer
 from gamefeel.clean import load_clean_games
 from pathlib import Path
 from sklearn.feature_extraction.text import TfidfTransformer, TfidfVectorizer
-import sqlite3, math
+import sqlite3, math, json
+from scipy.sparse import save_npz, load_npz
 
 file_dir = Path(__file__).resolve().parents[2]
 db_path = file_dir / "data" / "processed" / "games.db"
@@ -94,21 +95,60 @@ def build_tag_matrix(df, tag_dict):
 
     return dv, tfidf, tag_matrix
 
-
-if __name__ == "__main__":
+def build_features(db_path, tag_mode="binary"):
     df = load_clean_games(db_path)
     df = join_texts(df)
-
     vectorizer, text_matrix = fit_text(df)
-    print("text", text_matrix.shape)
 
     tag_rows = load_clean_tags(db_path)
-    for mode in ["binary", "raw", "sqrt"]:
-        tag_dict = build_tag_dicts(tag_rows, mode)
-        dv, tfidf, tag_matrix = build_tag_matrix(df, tag_dict)
-        print(mode, tag_matrix.shape, tag_matrix.getnnz(axis=1))
+    tag_dict = build_tag_dicts(tag_rows, tag_mode)
+    dv, tfidf, tag_matrix = build_tag_matrix(df, tag_dict)
 
     genre_rows, category_rows = load_attributes(db_path)
     attr_dict = build_attribute_dicts(genre_rows, category_rows)
     dv_a, tfidf_a, attr_matrix = build_tag_matrix(df, attr_dict)
-    print("attributes", attr_matrix.shape, attr_matrix.getnnz(axis=1))
+
+    return {
+        "app_ids": [int(a) for a in df.index],
+        "text": text_matrix,
+        "tags": tag_matrix,
+        "attrs": attr_matrix}
+    
+def save_features(features, out_dir):
+    folder = Path(out_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+
+    with open(folder / "app_ids.json", "w") as f:
+        json.dump(features["app_ids"], f)
+    save_npz(folder / "text.npz", features["text"])
+    save_npz(folder / "tags.npz", features["tags"])
+    save_npz(folder / "attrs.npz", features["attrs"])
+
+
+def load_features(out_dir):
+    folder = Path(out_dir)
+
+
+    with open(folder / "app_ids.json", "r") as f:
+        app_ids = json.load(f)
+
+    text = load_npz(folder / "text.npz")
+    tags = load_npz(folder / "tags.npz")
+    attrs = load_npz(folder / "attrs.npz")
+
+    feature_dict = {"app_ids" : app_ids, "text" : text, "tags" : tags, "attrs" : attrs}
+
+    return feature_dict
+if __name__ == "__main__":
+
+    out_dir = file_dir / "data" / "processed" / "features"
+
+    built = build_features(db_path)
+    save_features(built, out_dir)
+    loaded = load_features(out_dir)
+
+    for name in ["text", "tags", "attrs"]:
+        print(name, loaded[name].shape, "cells that differ:", (built[name] != loaded[name]).nnz)
+
+    print("app_ids", loaded["app_ids"])
+    print("app_ids equal:", loaded["app_ids"] == built["app_ids"])
