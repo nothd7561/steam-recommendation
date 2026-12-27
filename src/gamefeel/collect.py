@@ -22,13 +22,13 @@ def get_game_ids(df: pd.DataFrame):
 
     return game_ids
 
-def get_with_retry(url:str):
+def get_with_retry(url:str, pause:float = 1.5):
     """Make a GET request to a URL with retries and exponential backoff."""
 
     for attempt in range(1,6):
         try:
             response = requests.get(url, timeout=30)
-            time.sleep(1.5)  # Sleep for 1.5 seconds between requests to avoid rate limiting
+            time.sleep(pause)  # Sleep for 1.5 seconds between requests to avoid rate limiting
             response.raise_for_status()  #raise an exception for HTTP errors
             return response
         
@@ -40,7 +40,7 @@ def get_with_retry(url:str):
                 print("Max retries reached. Giving up.")
                 return None
 
-def fetch_one(game_id: int, raw_dir: Path, url: str, is_available):
+def fetch_one(game_id: int, raw_dir: Path, url: str, is_available, pause:int):
     """Fetch game data from the API for a single game ID."""
 
     path = raw_dir / f"{game_id}.json"
@@ -56,7 +56,7 @@ def fetch_one(game_id: int, raw_dir: Path, url: str, is_available):
         path.parent.mkdir(parents=True, exist_ok=True)
 
    
-    response = get_with_retry(url)
+    response = get_with_retry(url, pause)
     #make the request to the Steam Store API for the given game ID, timeout after 30 seconds if no response is received
 
     if response is None or response.status_code != 200:
@@ -87,6 +87,7 @@ def fetch_one(game_id: int, raw_dir: Path, url: str, is_available):
 if __name__ == "__main__":
     store_check = lambda body, game_id: body.get(str(game_id), {}).get("success") is True
     steamspy_check = lambda body, game_id: bool(body.get("name"))
+    pause = 2
 
     df = csv_to_df(csv_path)
     game_ids = get_game_ids(df)
@@ -95,15 +96,15 @@ if __name__ == "__main__":
     counter = Counter()
     for game in game_ids:
         url = f"https://store.steampowered.com/api/appdetails?appids={game}&cc=us&l=english"
-        label, _ = fetch_one(game, store_dir, url, store_check)
+        label, _ = fetch_one(game, store_dir, url, store_check, pause)
         counter[label] += 1
     print(f"Store results: {dict(counter)}")
 
-    steamspy_dir = file_dir / 'data' / 'raw' / 'steamspy'
+    steamspy_dir = file_dir / 'data' / 'raw' / 'steamspy_all'
     counter1 = Counter()
     for game in game_ids:
-        url = f"https://steamspy.com/api.php?request=appdetails&appid={game}"
-        label, _ = fetch_one(game, steamspy_dir, url, steamspy_check)
+        url = f"https://steamspy.com/api.php?request=all&page=0"
+        label, _ = fetch_one(game, steamspy_dir, url, steamspy_check, pause)
         counter1[label] += 1
     print(f"SteamSpy results: {dict(counter1)}")
 
