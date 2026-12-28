@@ -62,8 +62,13 @@ def fetch_one(game_id: int, raw_dir: Path, url: str, is_available, pause:float =
     if response is None or response.status_code != 200:
         print(f"Failed to fetch data for game ID {game_id}. Status code: {response.status_code if response else 'No response'}")
         return "failed", None #return "failed" and None if the request was unsuccessful
-
-    parsed_data = response.json() #parse the JSON response
+ 
+    try:
+        parsed_data = response.json() #parse the JSON response
+    except ValueError:
+        print(response.status_code, repr(response.text[:200]))
+        return "failed", None
+    
     pull_record = { #a dictionary to store the fetched data and metadata
         "fetched_at": datetime.now(timezone.utc).isoformat(),
         "url": response.url,
@@ -85,33 +90,37 @@ def fetch_one(game_id: int, raw_dir: Path, url: str, is_available, pause:float =
 
 
 if __name__ == "__main__":
-    store_check = lambda body, game_id: body.get(str(game_id), {}).get("success") is True
     steamspy_check = lambda body, game_id: bool(body)
-    pause = 2
     all_pause = 60
+    retry_wait = 300
+    max_tries = 5
 
-    df = csv_to_df(csv_path)
-    game_ids = get_game_ids(df)
-
-    store_dir = file_dir / "data" / "raw" / "games"
+    steamspy_dir = file_dir / "data" / "raw" / "steamspy_all"
     counter = Counter()
-    for game in game_ids:
-        url = f"https://store.steampowered.com/api/appdetails?appids={game}&cc=us&l=english"
-        label, _ = fetch_one(game, store_dir, url, store_check, pause)
-        counter[label] += 1
-    print(f"Store results: {dict(counter)}")
 
-    steamspy_dir = file_dir / 'data' / 'raw' / 'steamspy_all'
-    counter1 = Counter()
-    for num in range(1):
+    for num in range(100):
         url = f"https://steamspy.com/api.php?request=all&page={num}"
-        label, _ = fetch_one(num, steamspy_dir, url, steamspy_check, all_pause)
-        counter1[label] += 1
-    print(f"SteamSpy results: {dict(counter1)}")
 
-    
+        record = None
+        for attempt in range(1, max_tries + 1):
+            label, record = fetch_one(num, steamspy_dir, url, steamspy_check, all_pause)
+            print(f"Page {num}: {len(record['body'])} games")
+            if record is not None:
+                break
+            print(f"Page {num}, try {attempt} of {max_tries} failed.")
+            if attempt < max_tries:
+                print(f"Waiting {retry_wait} seconds.")
+                time.sleep(retry_wait)
 
+        counter[label] += 1
 
+        if record is None:
+            print(f"Page {num} failed all {max_tries} tries. Stopping; rerun to resume.")
+            break
 
+        if not record["body"]:
+            (steamspy_dir / f"{num}.json").unlink()
+            print(f"Page {num} is empty. Stopping.")
+            break
 
-
+    print(f"SteamSpy results: {dict(counter)}")
