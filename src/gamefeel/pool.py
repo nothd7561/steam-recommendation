@@ -37,7 +37,7 @@ def passes(record, min_reviews: int):
     else:
         return True
 
-def build_pool(raw_dir, min_reviews, seeds):
+def build_pool(raw_dir, min_reviews, seeds, out_path=POOL_PATH):
     pages = load_pages(raw_dir)
     merged_pages = merge_pages(pages)
 
@@ -50,9 +50,9 @@ def build_pool(raw_dir, min_reviews, seeds):
     pool.update(seeds)
 
     final_pool = sorted(pool)
-    POOL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    with open(POOL_PATH, "w") as file:
+    with open(out_path, "w") as file:
         json.dump(final_pool, file, indent=4)
     return final_pool
 

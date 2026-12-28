@@ -30,7 +30,7 @@ def test_retry_after_429(tmp_path, monkeypatch):
     monkeypatch.setattr(collect.requests, "get", fake_get)
     monkeypatch.setattr(collect.time, "sleep", lambda s: None)
 
-    label, record = collect.fetch_one(123, tmp_path, "http://fake", lambda body, gid: True, pause)
+    label, record = collect.fetch_one(123, tmp_path, "http://fake", lambda body, gid: True)
 
     assert label == "fetched"
     assert len(calls) == 2

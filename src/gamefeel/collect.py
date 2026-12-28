@@ -98,7 +98,7 @@ if __name__ == "__main__":
     steamspy_dir = file_dir / "data" / "raw" / "steamspy_all"
     counter = Counter()
 
-    for num in range(100):
+    for num in range(10):
         url = f"https://steamspy.com/api.php?request=all&page={num}"
 
         record = None
