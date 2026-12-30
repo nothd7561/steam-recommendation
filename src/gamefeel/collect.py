@@ -104,9 +104,10 @@ if __name__ == "__main__":
         record = None
         for attempt in range(1, max_tries + 1):
             label, record = fetch_one(num, steamspy_dir, url, steamspy_check, all_pause)
-            print(f"Page {num}: {len(record['body'])} games")
+            
             if record is not None:
                 break
+        
             print(f"Page {num}, try {attempt} of {max_tries} failed.")
             if attempt < max_tries:
                 print(f"Waiting {retry_wait} seconds.")
@@ -117,6 +118,7 @@ if __name__ == "__main__":
         if record is None:
             print(f"Page {num} failed all {max_tries} tries. Stopping; rerun to resume.")
             break
+        print(f"Page {num}: {len(record['body'])} games")
 
         if not record["body"]:
             (steamspy_dir / f"{num}.json").unlink()

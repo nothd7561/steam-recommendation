@@ -86,3 +86,5 @@ if __name__ == "__main__":
 
     game_dict = merge_pages(load_pages(pages_dir))
     print("floor report:", floor_report(game_dict, [0, 10, 50, 200, 1000]))
+    for appid in ["440", "578080", "1172470", "252490", "271590"]:
+        print(appid, appid in game_dict)
