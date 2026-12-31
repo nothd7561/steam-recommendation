@@ -1,10 +1,12 @@
 """Stage F: evaluate recommendations."""
-import json
+import json, math, statistics, sys
+import pandas as pd
 from pathlib import Path
 from collections import Counter
+import seaborn as sns
 
 file_dir = Path(__file__).resolve().parents[3]
-seed_path = file_dir / 'eval' 
+eval_dir = file_dir / 'eval' 
 
 def hit_at_k(grades, k:int = 10, threshold=2):
     top_k = grades[:k]
@@ -18,11 +20,10 @@ def hit_at_k(grades, k:int = 10, threshold=2):
 def reciprocal_rank(grades, k:int = 10, threshold=2):
     top_k = grades[:k]
 
-    for grade in top_k:
-        for position, grade in enumerate(top_k, start=1):
-            if grade >= threshold:
-                return 1 / position
-       
+    for position, grade in enumerate(top_k, start=1):
+        if grade >= threshold:
+            return 1 / position
+    
     return 0
 
 def precision_at_k(grades, k:int=10, threshold=2):
@@ -35,7 +36,144 @@ def precision_at_k(grades, k:int=10, threshold=2):
 
     return counts / k
 
-if __name__ == "__main__":
-    grades = [0,0,2,0,1,0,0,0,0,0]
-    print(hit_at_k(grades), reciprocal_rank(grades), precision_at_k(grades))
+def load_judgments(path:Path):
+    '''takes in the judgements csv and returns a dict with grades as ints'''
+    judgments = {}
+    judgments_csv = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig") #read the csv into a df
 
+    for index, row in judgments_csv.iterrows(): #loop over the df rows
+        grade_text = row["grade"].strip().lower()
+        if grade_text == "":
+            continue                
+        if grade_text == "x":
+            value = 0
+        else:
+            value = int(grade_text)
+        key = (int(row["seed_id"]), int(row["game_id"]))
+        judgments[key] = value
+
+    return judgments
+
+def grades_for(ranked_ids:list, seed_id:int, judgments:dict):
+    '''takes the judgement list and returns the grades only'''
+
+    grades = []
+
+    for game_id in ranked_ids:
+        value = judgments[(seed_id, game_id)]
+        grades.append(value)
+
+    return grades
+
+def score_methods(recs_for_method:dict, seed_ids:list, judgments:dict, metric, k:int, threshold:int):
+    method_scores = []
+
+    for seed in seed_ids:
+        ranked_ids = recs_for_method[str(seed)]            # str() because the JSON keys are text
+        grades = grades_for(ranked_ids, seed, judgments)    
+        value = metric(grades, k, threshold)
+        method_scores.append(value)
+
+    return method_scores
+
+def mean_and_se(values):
+    n = len(values)
+    mean = sum(values) / n
+    if n < 2:
+        return mean, 0.0
+    se = statistics.stdev(values) / math.sqrt(n)
+    return mean, se
+
+
+def results_table(recs, seed_ids, judgments, threshold, k=10):
+    rows = []
+    for method in recs:
+        hits = score_methods(recs[method], seed_ids, judgments, hit_at_k, k, threshold)
+        rrs = score_methods(recs[method], seed_ids, judgments, reciprocal_rank, k, threshold)
+        precs = score_methods(recs[method], seed_ids, judgments, precision_at_k, k, threshold)
+
+        hit_mean, hit_se = mean_and_se(hits)
+        rr_mean, rr_se = mean_and_se(rrs)
+        prec_mean, prec_se = mean_and_se(precs)
+
+        rows.append({
+            "method": method,
+            "hit_rate": hit_mean,
+            "hit_se": hit_se,
+            "mrr": rr_mean,
+            "mrr_se": rr_se,
+            "precision": prec_mean,
+            "precision_se": prec_se,
+        })
+
+    return pd.DataFrame(rows)
+
+
+def win_tie_loss(values_a, values_b):
+    """Seed by seed: how often a beats b, ties b, loses to b."""
+    wins = 0
+    ties = 0
+    losses = 0
+    for a, b in zip(values_a, values_b):
+        if a > b:
+            wins += 1
+        elif a == b:
+            ties += 1
+        else:
+            losses += 1
+    return wins, ties, losses
+
+
+def run_report(group):
+    with open(eval_dir / "seeds.json", "r") as file:
+        seeds = json.load(file)
+    with open(eval_dir / "recommendations.json", "r") as file:
+        recs = json.load(file)
+
+    judgments = load_judgments(eval_dir / "judgments.csv")
+    seed_ids = seeds[group]
+    print("group:", group, "seeds:", len(seed_ids))
+
+    # the two tables
+    for threshold, label in [(2, "strict (grade 2 counts)"), (1, "lenient (grade 1 or 2 counts)")]:
+        table = results_table(recs, seed_ids, judgments, threshold)
+        print()
+        print(label)
+        print(table.round(3).to_string(index=False))
+
+    # seed by seed: V1 against every other method, strict hit rate
+    v1_hits = score_methods(recs["v1_combined"], seed_ids, judgments, hit_at_k, 10, 2)
+    print()
+    print("v1_combined vs each method (wins, ties, losses)")
+    for method in recs:
+        if method == "v1_combined":
+            continue
+        other_hits = score_methods(recs[method], seed_ids, judgments, hit_at_k, 10, 2)
+        print("  ", method, win_tie_loss(v1_hits, other_hits))
+
+    # chart: strict hit rate by method, with standard error bars
+    rows = []
+    for method in recs:
+        hits = score_methods(recs[method], seed_ids, judgments, hit_at_k, 10, 2)
+        for seed, value in zip(seed_ids, hits):
+            rows.append({"method": method, "seed": seed, "hit": value})
+    long_df = pd.DataFrame(rows)
+
+    ax = sns.barplot(data=long_df, x="method", y="hit", errorbar="se")
+    ax.figure.savefig(eval_dir / ("hit_rate_" + group + ".png"), bbox_inches="tight")
+
+
+if __name__ == "__main__":
+    group = "dev"
+    if len(sys.argv) > 1:
+        group = sys.argv[1]
+
+    if group not in ("dev", "test"):
+        raise ValueError("group must be dev or test")
+    if group == "test" and "--final" not in sys.argv:
+        raise ValueError("test seeds are run once, at the very end: add --final")
+
+    try:
+        run_report(group)
+    except KeyError as error:
+        print("Missing grade for (seed, game):", error)
