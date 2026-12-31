@@ -68,23 +68,20 @@ def explain_pair(sims, masks, combined, app_ids, id_a, id_b):
     return {"blocks": blocks, "combined": float(combined[i][j])}
 
 if __name__ == "__main__":
-    features = load_features(file_dir / "data" / "processed" / "features") #dict with 4 keys
-    app_ids = features['app_ids'] #plain list with app ids
-    names = load_clean_games(db_path)["name"] #pd series, index is ids, values are game names
+    features = load_features(file_dir / "data" / "processed" / "features")  # dict with 4 keys
+    app_ids = features['app_ids']  # plain list with app ids
+    names = load_clean_games(db_path)["name"]  # pd series, index is ids, values are game names
 
     sims = {name: block_similarity(features[name]) for name in ["text", "tags", "attrs"]}
     masks = {name: pair_mask(block_has_data(features[name])) for name in ["text", "tags", "attrs"]}
     combined = combine(sims, masks, WEIGHTS)
 
-    for seed in app_ids:
-        print(names.loc[seed])
-        for app_id, score in top_k(combined, app_ids, seed, 3):
-            print("   ", names.loc[app_id], round(score, 3))
+    hand_picked = [1353230, 1817230, 2896260, 1154810, 1043810, 3495730]
 
-    for a, b in [(3495730, 1353230), (3495730, 1043810)]:
-        result = explain_pair(sims, masks, combined, app_ids, a, b)
-        print(names.loc[a], "vs", names.loc[b], "combined", round(result["combined"], 3))
-        for block, info in result["blocks"].items():
-            print("   ", block, round(info["sim"], 3), "used" if info["used"] else "skipped")
-
-    
+    for seed in hand_picked:
+        print()
+        print("SEED:", names.loc[seed])
+        rank = 1
+        for app_id, score in top_k(combined, app_ids, seed, 10):
+            print("  ", rank, names.loc[app_id], app_id, round(score, 3))
+            rank += 1
