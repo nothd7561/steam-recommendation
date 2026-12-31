@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-file_dir = Path(__file__).resolve().parents[2]
+file_dir = Path(__file__).resolve().parents[3]
 SEED_IDS = [1353230, 1817230, 2896260, 1154810, 1043810, 3495730]
 POOL_PATH = file_dir / 'data' / 'processed' / 'pools.json'
 

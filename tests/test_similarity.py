@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from scipy.sparse import csr_matrix
 
-from gamefeel import similarity
+from gamefeel.model import similarity
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -169,7 +169,7 @@ def test_top_k_unknown_seed_raises():
 
 # --- import safety ---------------------------------------------------------
 
-# importing gamefeel.similarity must not open anything under data/ or connect to SQLite
+# importing gamefeel.model.similarity must not open anything under data/ or connect to SQLite
 def test_import_does_not_touch_data_files():
     # runs the import in a fresh Python process with an audit hook; Python itself
     # reports every open() and sqlite3.connect, so nothing is mocked
@@ -185,7 +185,7 @@ def test_import_does_not_touch_data_files():
                 if path.startswith(data_dir):
                     touched.append("open " + str(args[0]))
         sys.addaudithook(hook)
-        import gamefeel.similarity
+        import gamefeel.model.similarity
         print(touched)
     """)
     result = subprocess.run(

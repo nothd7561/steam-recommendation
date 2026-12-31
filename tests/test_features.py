@@ -2,7 +2,7 @@
 import pandas as pd
 import pytest
 
-from gamefeel import features
+from gamefeel.model import features
 
 
 # --- weights ---------------------------------------------------------------

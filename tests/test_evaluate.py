@@ -1,7 +1,7 @@
 """Tests for Stage F ranking metrics, on hand-made grade lists."""
 import pytest
 
-from gamefeel import evaluate
+from gamefeel.evaluation import evaluate
 
 FIRST_HIT_AT_3 = [0, 0, 2, 0, 1, 0, 0, 0, 0, 0]
 ALL_ZERO = [0] * 10

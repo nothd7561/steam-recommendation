@@ -1,7 +1,7 @@
 """Tests for Stage B parse functions (and one small end-to-end build)."""
 import json
 
-from gamefeel.db import build_db, parse_steamspy, parse_store
+from gamefeel.store.db import build_db, parse_steamspy, parse_store
 
 
 def make_store_wrapper(app_id="100", data=None, success=True):

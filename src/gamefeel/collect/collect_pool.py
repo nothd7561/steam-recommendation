@@ -1,11 +1,11 @@
-from gamefeel.pool import POOL_PATH
-from gamefeel.collect import fetch_one
+from gamefeel.collect.pool import POOL_PATH
+from gamefeel.collect.collect import fetch_one
 from pathlib import Path
 import json
 import sys, time
 from collections import Counter
 
-file_dir = Path(__file__).resolve().parents[2]
+file_dir = Path(__file__).resolve().parents[3]
 
 STORE_DIR = file_dir / 'data' / 'raw' / 'games'
 SPY_DIR = file_dir / 'data' / 'raw' / 'steamspy'

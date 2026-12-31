@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import os, json, requests, time
 from collections import Counter
 
-file_dir = Path(__file__).resolve().parents[2]
+file_dir = Path(__file__).resolve().parents[3]
 csv_path = file_dir / "data" / "raw" / "game ids.csv"
 
 def csv_to_df(csv_path:Path):

@@ -1,5 +1,5 @@
 import requests
-from gamefeel import collect  # match the import style in your smoke test
+from gamefeel.collect import collect  # match the import style in your smoke test
 
 
 class FakeResponse:

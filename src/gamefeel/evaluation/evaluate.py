@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from collections import Counter
 
-file_dir = Path(__file__).resolve().parents[2]
+file_dir = Path(__file__).resolve().parents[3]
 seed_path = file_dir / 'eval' 
 
 def hit_at_k(grades, k:int = 10, threshold=2):

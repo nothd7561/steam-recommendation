@@ -161,7 +161,7 @@ def build_clean(db_path):
 
 
 if __name__ == "__main__":
-    root = Path(__file__).resolve().parents[2] #project root, same way collect.py and db.py find it
+    root = Path(__file__).resolve().parents[3] #project root, same way collect.py and db.py find it
     db_path = root / "data" / "processed" / "games.db"
 
     build_clean(db_path)

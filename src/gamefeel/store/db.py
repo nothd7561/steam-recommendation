@@ -311,8 +311,8 @@ def build_db(raw_dir, db_path, skipped=None):
 
 
 if __name__ == "__main__":
-    # Same root as collect.py: src/gamefeel/db.py -> parents[2] is the project root.
-    root = Path(__file__).resolve().parents[2]
+    # Same root as collect.py: src/gamefeel/store/db.py -> parents[3] is the project root.
+    root = Path(__file__).resolve().parents[3]
     raw_dir = root / "data" / "raw"
     db_path = root / "data" / "processed" / "games.db"
 

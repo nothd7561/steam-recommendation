@@ -1,6 +1,6 @@
 import pytest
 
-from gamefeel import clean
+from gamefeel.store import clean
 
 
 def test_clean_tags_strips_lowercases_and_merges_synonyms():

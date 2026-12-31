@@ -3,9 +3,9 @@ import json
 import random
 import sqlite3
 import pandas as pd
-from gamefeel.clean import load_clean_games
+from gamefeel.store.clean import load_clean_games
 
-file_dir = Path(__file__).resolve().parents[2]
+file_dir = Path(__file__).resolve().parents[3]
 db_path = file_dir / 'data' / 'processed' / 'games.db'
 
 

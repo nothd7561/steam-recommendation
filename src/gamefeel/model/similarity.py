@@ -1,8 +1,8 @@
 """Stage E: compute similarity between games."""
 import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
-from gamefeel.features import load_features, db_path, file_dir
-from gamefeel.clean import load_clean_games
+from gamefeel.model.features import load_features, db_path, file_dir
+from gamefeel.store.clean import load_clean_games
 
 def block_similarity(matrix):
     """takes in a sparse matrix and outputs a numpy array of floats"""

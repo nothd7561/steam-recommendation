@@ -5,7 +5,7 @@ import sys
 import textwrap
 from pathlib import Path
 
-from gamefeel import pool
+from gamefeel.collect import pool
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -122,7 +122,7 @@ def test_build_pool_adds_failing_seed(tmp_path):
 
 # --- import safety ---------------------------------------------------------
 
-# importing gamefeel.pool must not open, create or connect to anything under data/
+# importing gamefeel.collect.pool must not open, create or connect to anything under data/
 def test_import_does_not_touch_data_files():
     # fresh Python process with an audit hook; Python reports every open(),
     # mkdir and sqlite3.connect, so nothing is mocked
@@ -139,7 +139,7 @@ def test_import_does_not_touch_data_files():
                 if under_data(args[0]):
                     touched.append(event + " " + str(args[0]))
         sys.addaudithook(hook)
-        import gamefeel.pool
+        import gamefeel.collect.pool
         print(touched)
     """)
     result = subprocess.run(
