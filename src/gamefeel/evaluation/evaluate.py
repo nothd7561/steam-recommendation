@@ -132,6 +132,12 @@ def run_report(group):
         seeds = json.load(file)
     with open(eval_dir / "recommendations.json", "r") as file:
         recs = json.load(file)
+    if group == "test":
+        keep = ["v1_combined", "tags_only", "popularity"]
+        recs_used = {}
+        for name in keep:
+            recs_used[name] = recs[name]
+        recs = recs_used
 
     judgments = load_judgments(eval_dir / "judgments.csv")
     seed_ids = seeds[group]
@@ -166,7 +172,7 @@ def run_report(group):
     ax.figure.savefig(eval_dir / ("hit_rate_" + group + ".png"), bbox_inches="tight")
     names = seed_names(eval_dir / "judgments.csv")
     table = per_seed_table(recs, seed_ids, judgments,
-                           ["v1_combined", "v1_tags_heavy", "v1_no_attrs", "tags_only"], names)
+                           ["v1_combined", "tags_only", "popularity"], names)
     print()
     print("per seed")
     print(table.to_string(index=False))

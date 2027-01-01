@@ -23,21 +23,20 @@ def load_existing_pairs(path):
     return pairs
 
 
-def games_for_seed(recs, seed_id):
-    """Every distinct game that any method recommended for this seed."""
+def games_for_seed(recs, seed_id, methods):
     games = set()
-    for method_name in recs:
+    for method_name in methods:
         for game_id in recs[method_name][str(seed_id)]:
             games.add(game_id)
     return games
 
 
-def build_rows(recs, seed_ids, names, existing, rng_seed=42):
+def build_rows(recs, seed_ids, names, existing, methods, rng_seed=42):
     """New rows to grade. No method column, and the order inside each seed is shuffled."""
     rng = random.Random(rng_seed)
     rows = []
     for seed_id in seed_ids:
-        game_ids = sorted(games_for_seed(recs, seed_id))
+        game_ids = sorted(games_for_seed(recs, seed_id, methods))
         rng.shuffle(game_ids)
         for game_id in game_ids:
             if (seed_id, game_id) in existing:
@@ -78,9 +77,12 @@ if __name__ == "__main__":
         recs = json.load(file)
 
     names = load_clean_games(db_path)["name"]
-    seed_ids = seeds["dev"]          # change to seeds["test"] only at the very end
+    
 
     existing = load_existing_pairs(SHEET_PATH)
-    rows = build_rows(recs, seed_ids, names, existing)
+    
+    seed_ids = seeds["test"]
+    methods = ["v1_combined", "tags_only", "popularity"]
+    rows = build_rows(recs, seed_ids, names, existing, methods)
     write_rows(rows, SHEET_PATH)
     print("existing rows:", len(existing), "new rows added:", len(rows))
