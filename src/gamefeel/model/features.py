@@ -114,14 +114,23 @@ def build_features(db_path, tag_mode="binary"):
         "app_ids": [int(a) for a in df.index],
         "text": text_matrix,
         "tags": tag_matrix,
-        "attrs": attr_matrix}
-    
+        "attrs": attr_matrix,
+        "names": {
+            "text": vectorizer.get_feature_names_out().tolist(),
+            "tags": dv.feature_names_,
+            "attrs": dv_a.feature_names_,
+        },
+    }
+
+
 def save_features(features, out_dir):
     folder = Path(out_dir)
     folder.mkdir(parents=True, exist_ok=True)
 
     with open(folder / "app_ids.json", "w") as f:
         json.dump(features["app_ids"], f)
+    with open(folder / "feature_names.json", "w") as f:
+        json.dump(features["names"], f)
     save_npz(folder / "text.npz", features["text"])
     save_npz(folder / "tags.npz", features["tags"])
     save_npz(folder / "attrs.npz", features["attrs"])
@@ -130,17 +139,16 @@ def save_features(features, out_dir):
 def load_features(out_dir):
     folder = Path(out_dir)
 
-
     with open(folder / "app_ids.json", "r") as f:
         app_ids = json.load(f)
+    with open(folder / "feature_names.json", "r") as f:
+        names = json.load(f)
 
     text = load_npz(folder / "text.npz")
     tags = load_npz(folder / "tags.npz")
     attrs = load_npz(folder / "attrs.npz")
 
-    feature_dict = {"app_ids" : app_ids, "text" : text, "tags" : tags, "attrs" : attrs}
-
-    return feature_dict
+    return {"app_ids": app_ids, "text": text, "tags": tags, "attrs": attrs, "names": names}
 if __name__ == "__main__":
 
     out_dir = file_dir / "data" / "processed" / "features"
@@ -154,3 +162,6 @@ if __name__ == "__main__":
 
     print("app_ids", loaded["app_ids"])
     print("app_ids equal:", loaded["app_ids"] == built["app_ids"])
+    for name in ["text", "tags", "attrs"]:
+        print(name, "names:", len(loaded["names"][name]), "columns:", loaded[name].shape[1])
+        print("names equal:", loaded["names"] == built["names"])

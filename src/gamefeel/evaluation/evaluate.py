@@ -49,7 +49,10 @@ def load_judgments(path:Path):
             value = 0
         else:
             value = int(grade_text)
-        key = (int(row["seed_id"]), int(row["game_id"]))
+        if value not in (0, 1, 2): #only 0, 1, 2 are real grades, anything else is a typo
+            raise ValueError("bad grade " + repr(row["grade"]) + " in row " + str(index)
+                             + ": seed " + row["seed_id"] + ", game " + row["game_id"])
+        key =(int(row["seed_id"]), int(row["game_id"]))
         judgments[key] = value
 
     return judgments
@@ -161,6 +164,34 @@ def run_report(group):
 
     ax = sns.barplot(data=long_df, x="method", y="hit", errorbar="se")
     ax.figure.savefig(eval_dir / ("hit_rate_" + group + ".png"), bbox_inches="tight")
+    names = seed_names(eval_dir / "judgments.csv")
+    table = per_seed_table(recs, seed_ids, judgments,
+                           ["v1_combined", "v1_tags_heavy", "v1_no_attrs", "tags_only"], names)
+    print()
+    print("per seed")
+    print(table.to_string(index=False))
+
+def seed_names(path):
+    """{seed_id: seed_name}, read from the judgments csv."""
+    names = {}
+    table = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+    for index, row in table.iterrows():
+        names[int(row["seed_id"])] = row["seed_name"]
+    return names
+
+
+def per_seed_table(recs, seed_ids, judgments, method_names, names, k=10, threshold=2):
+    """One row per seed: for each method, the strict hit (1/0) and the grades in ranked order."""
+    rows = []
+    for seed in seed_ids:
+        row = {"seed": names[seed]}
+        for method in method_names:
+            ranked_ids = recs[method][str(seed)]
+            grades = grades_for(ranked_ids, seed, judgments)
+            row[method + "_hit"] = hit_at_k(grades, k, threshold)
+            row[method + "_grades"] = str(grades)
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 if __name__ == "__main__":
@@ -175,5 +206,6 @@ if __name__ == "__main__":
 
     try:
         run_report(group)
+       
     except KeyError as error:
         print("Missing grade for (seed, game):", error)

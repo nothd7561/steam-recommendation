@@ -14,6 +14,12 @@ SEEDS_PATH = file_dir / "eval" / "seeds.json"
 OUT_PATH = file_dir / "eval" / "recommendations.json"
 K = 10
 
+# weight variants of v1_combined, to see how much each block matters
+VARIANT_WEIGHTS = {
+    "v1_tags_heavy": {"text": 0.2, "tags": 0.6, "attrs": 0.2},
+    "v1_no_attrs": {"text": 0.3, "tags": 0.7, "attrs": 0.0},
+}
+
 
 def top_ids(score_matrix, app_ids, seed_id, k):
     """Takes a (n, n) score array, returns just the app ids of the best k matches."""
@@ -62,6 +68,10 @@ def build_recommendations(df, features, seed_ids, k=K):
         masks[name] = pair_mask(block_has_data(features[name]))
     combined = combine(sims, masks, WEIGHTS)
 
+    combined_variants = {}
+    for name in VARIANT_WEIGHTS:
+        combined_variants[name] = combine(sims, masks, VARIANT_WEIGHTS[name])
+
     methods = {
         "v1_combined": {},
         "text_only": {},
@@ -70,6 +80,8 @@ def build_recommendations(df, features, seed_ids, k=K):
         "popularity": {},
         "random": {},
     }
+    for name in VARIANT_WEIGHTS:
+        methods[name] = {}
 
     for seed in seed_ids:
         key = str(seed)  # json keys must be text
@@ -79,6 +91,8 @@ def build_recommendations(df, features, seed_ids, k=K):
         methods["attrs_only"][key] = top_ids(masked(sims["attrs"], masks["attrs"]), app_ids, seed, k)
         methods["popularity"][key] = popularity_method(df, seed, k)
         methods["random"][key] = random_method(app_ids, seed, k)
+        for name in VARIANT_WEIGHTS:
+            methods[name][key] = top_ids(combined_variants[name], app_ids, seed, k)
 
     return methods
 
