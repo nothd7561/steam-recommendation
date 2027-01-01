@@ -4,7 +4,7 @@ import json
 from gamefeel.model.features import load_features, db_path, file_dir
 from gamefeel.store.clean import load_clean_games
 from gamefeel.model.similarity import (
-    block_similarity, block_has_data, pair_mask, combine, explain_pair, WEIGHTS,
+    block_scores, combine, explain_pair, WEIGHTS,
 )
 from gamefeel.evaluation.methods import top_ids
 from gamefeel.evaluation.evaluate import load_judgments, grades_for, hit_at_k, eval_dir
@@ -13,11 +13,8 @@ BLOCKS = ["text", "tags", "attrs"]
 
 
 def build_scores(features):
-    sims = {}
-    masks = {}
-    for name in BLOCKS:
-        sims[name] = block_similarity(features[name])
-        masks[name] = pair_mask(block_has_data(features[name]))
+    """Per-block sims and masks plus the V1 combined score matrix."""
+    sims, masks = block_scores(features)
     combined = combine(sims, masks, WEIGHTS)
     return sims, masks, combined
 

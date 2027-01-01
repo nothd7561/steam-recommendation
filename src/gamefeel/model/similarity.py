@@ -23,6 +23,15 @@ def pair_mask(array:np.ndarray):
     mask = array[:, None] * array[None, :]
     return mask
 
+def block_scores(features):
+    """Cosine similarity and pair mask for each block, as two dicts keyed by text, tags, attrs."""
+    sims = {}
+    masks = {}
+    for name in ["text", "tags", "attrs"]:
+        sims[name] = block_similarity(features[name])
+        masks[name] = pair_mask(block_has_data(features[name]))
+    return sims, masks
+
 WEIGHTS = {"text": 1/3, "tags": 1/3, "attrs": 1/3}
 
 def combine(sims, masks, weights):
@@ -72,8 +81,7 @@ if __name__ == "__main__":
     app_ids = features['app_ids']  # plain list with app ids
     names = load_clean_games(db_path)["name"]  # pd series, index is ids, values are game names
 
-    sims = {name: block_similarity(features[name]) for name in ["text", "tags", "attrs"]}
-    masks = {name: pair_mask(block_has_data(features[name])) for name in ["text", "tags", "attrs"]}
+    sims, masks = block_scores(features)
     combined = combine(sims, masks, WEIGHTS)
 
     hand_picked = [1353230, 1817230, 2896260, 1154810, 1043810, 3495730]

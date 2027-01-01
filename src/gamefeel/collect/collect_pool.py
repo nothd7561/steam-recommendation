@@ -1,3 +1,4 @@
+"""Stage A: fetch store and SteamSpy details for every game in the pool."""
 from gamefeel.collect.pool import POOL_PATH
 from gamefeel.collect.collect import fetch_one
 from pathlib import Path
@@ -19,14 +20,12 @@ def load_pool(pool_path):
 def collect_source(pool_ids, raw_dir, make_url, is_available, pause, limit=None):
     counts = Counter()
 
-    # Start timer
     start_time = time.perf_counter()
 
     for i, game_id in enumerate(pool_ids, start=1):
         url = make_url(game_id)
         if limit is not None and i > limit:
             break
-        # Fetch one game
         label, record = fetch_one(
             game_id,
             raw_dir,

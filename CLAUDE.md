@@ -2,9 +2,26 @@
 
 A Steam game recommender that matches games on "feel" rather than broad tags. Portfolio project.
 - V1: tags and store descriptions. V2: review text embeddings. V3: CLIP embeddings of screenshots.
-- Pipeline: A collect (`collect.py`), B cache raw JSON (`cache.py`) and SQLite tables (`db.py`),
-  C clean (`clean.py`), D features (`features.py`), E similarity (`similarity.py`),
-  F evaluate (`evaluate.py`), G Streamlit app (`app/streamlit_app.py`).
+- Pipeline, under `src/gamefeel/`:
+  - A collect (`collect/`): `collect.py` (fetch + raw JSON cache, `fetch_one`), `pool.py` (pool of ids from SteamSpy `all` pages), `collect_pool.py` (store + SteamSpy details for the pool).
+  - B/C store (`store/`): `db.py` (raw JSON -> SQLite tables), `clean.py` (games_clean, tags_clean).
+  - D/E model (`model/`): `features.py` (text, tags, attrs blocks), `similarity.py` (per-block cosine, combine, top_k).
+  - F evaluation (`evaluation/`): `seeds.py`, `methods.py`, `make_sheet.py`, `evaluate.py`, `failures.py`. Eval files live in `eval/`; rubric in `rubric.md`.
+  - G Streamlit app (`app/streamlit_app.py`, stub).
+
+## Commands (run from the project root with the venv active)
+- `pytest`
+- `python -m gamefeel.collect.collect`: SteamSpy `all` pages (network).
+- `python -m gamefeel.collect.pool`: writes `data/processed/pools.json`.
+- `python -m gamefeel.collect.collect_pool store|steamspy [limit]`: details for the pool (network).
+- `python -m gamefeel.store.db`, then `python -m gamefeel.store.clean`: rebuild `data/processed/games.db`.
+- `python -m gamefeel.model.features`: writes `data/processed/features/`.
+- `python -m gamefeel.model.similarity`: prints top 10 for the hand-picked seeds.
+- `python -m gamefeel.evaluation.seeds`: OVERWRITES `eval/seeds.json`; do not rerun.
+- `python -m gamefeel.evaluation.methods`: writes `eval/recommendations.json`.
+- `python -m gamefeel.evaluation.make_sheet`: appends ungraded pairs to `eval/judgments.csv`.
+- `python -m gamefeel.evaluation.evaluate dev`: report + `eval/hit_rate_dev.png`. `evaluate test --final` is run once, at the end.
+- `python -m gamefeel.evaluation.failures`: why V1 missed dev seeds.
 
 ## How to work with me
 - I write the pipeline code myself. Write code only when I explicitly ask for it; otherwise give step-by-step verbal guidance.
@@ -65,3 +82,13 @@ Observed on these 8 games only; do not generalize: Bomb Rush Cyberfunk (BRC) 135
 **OPEN:** rating source and tolerance when SteamSpy disagrees with recommendations.total (an absolute floor plus a relative tolerance); per-game tag vote normalization; tag synonym merging policy; screenshot cap per game for V3; popularity baseline source (store recommendations.total is the only field present on all six).
 
 **UNVERIFIED:** all API rate limits; terms of use for collecting at scale; the appreviews endpoint (my requests returned the Steam front page; cause unknown); bulk source of AppIDs; cause of SteamSpy blanks.
+
+## Current state in code (2027-01-01; read from the code and eval/ files, not decisions)
+Where the items above are already implemented one way. Listed, not resolved.
+- Evaluation: `eval/seeds.json` has dev 10 (the 6 hand-picked + 4 random), test 20, rejected 6. Grades 0/1/2 in `eval/judgments.csv` (`x` = 0, blank = ungraded; anything else raises). Methods in `recommendations.json`: v1_combined, text_only, tags_only, attrs_only, popularity, random, v1_tags_heavy, v1_no_attrs. The test report uses only v1_combined, tags_only, popularity.
+- Cache layer: `fetch_one` is cache-first and writes the wrapper (fetched_at, url, status_code, body), including success:false bodies. Differs from the plan: `get_with_retry` retries any request error (4xx too), 5 tries with 2/4/8/16 s backoff, no Retry-After, no User-Agent. Pauses: store 2 s, SteamSpy 1.1 s, `all` pages 60 s.
+- Rating source: `n_reviews` and `rate` come from SteamSpy positive + negative; no check against recommendations.total.
+- Tag votes: features default to `tag_mode="binary"` then TF-IDF, so votes are not used by default.
+- Tag synonyms: `cartoony` -> `cartoon`, `comedy` -> `funny`.
+- Popularity baseline: SteamSpy `n_reviews`, not recommendations.total.
+- Screenshots: stored in `game_screenshots`, not used by any feature yet.

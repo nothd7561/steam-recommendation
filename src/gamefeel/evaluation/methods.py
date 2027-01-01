@@ -7,7 +7,7 @@ import numpy as np
 from gamefeel.model.features import load_features, db_path, file_dir
 from gamefeel.store.clean import load_clean_games
 from gamefeel.model.similarity import (
-    block_similarity, block_has_data, pair_mask, combine, top_k, WEIGHTS,
+    block_similarity, block_has_data, pair_mask, block_scores, combine, top_k, WEIGHTS,
 )
 
 SEEDS_PATH = file_dir / "eval" / "seeds.json"
@@ -61,11 +61,7 @@ def build_recommendations(df, features, seed_ids, k=K):
     """Returns {method_name: {seed_id_as_text: [app ids]}} for every method and seed."""
     app_ids = features["app_ids"]
 
-    sims = {}
-    masks = {}
-    for name in ["text", "tags", "attrs"]:
-        sims[name] = block_similarity(features[name])
-        masks[name] = pair_mask(block_has_data(features[name]))
+    sims, masks = block_scores(features)
     combined = combine(sims, masks, WEIGHTS)
 
     combined_variants = {}

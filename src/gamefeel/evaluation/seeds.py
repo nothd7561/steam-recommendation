@@ -1,12 +1,8 @@
-from pathlib import Path
+"""Stage F: draw the dev and test seed games and save them to eval/seeds.json."""
 import json
 import random
-import sqlite3
-import pandas as pd
+from gamefeel.model.features import db_path, file_dir
 from gamefeel.store.clean import load_clean_games
-
-file_dir = Path(__file__).resolve().parents[3]
-db_path = file_dir / 'data' / 'processed' / 'games.db'
 
 
 def eligible_ids(df, min_reviews, exclude):
@@ -29,7 +25,7 @@ def draw_seeds(eligible, n, rng_seed=42):
 def save_seeds(dev, test, rejected, meta, path):
 
     seed_dict = {'dev': dev, 'test': test, 'rejected':rejected, 'meta':meta} #create a seed dictionary
-    path.parent.mkdir(parents=True, exist_ok=True) #check if the file exists before creating
+    path.parent.mkdir(parents=True, exist_ok=True) #make the eval folder if it doesn't exist yet
     
     with open(path, "w") as file:
         json.dump(seed_dict, file, indent=4) #create the json file out of the dict
@@ -37,7 +33,7 @@ def save_seeds(dev, test, rejected, meta, path):
 
 
 if __name__ == "__main__":
-    # import and load the cleaned table the same way similarity.py's main does
+    #load the cleaned games table
     df = load_clean_games(db_path)
 
     hand_picked = [1353230, 1817230, 2896260, 1154810, 1043810, 3495730]
