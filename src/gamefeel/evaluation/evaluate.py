@@ -2,31 +2,33 @@
 import json, math, statistics, sys
 import pandas as pd
 from pathlib import Path
-from collections import Counter
 import seaborn as sns
 
 file_dir = Path(__file__).resolve().parents[3]
-eval_dir = file_dir / 'eval' 
+eval_dir = file_dir / 'eval'
 
 def hit_at_k(grades, k:int = 10, threshold=2):
+    """1 if any of the top k grades is at or above the threshold, else 0."""
     top_k = grades[:k]
 
     for grade in top_k:
         if grade >= threshold:
             return 1
-    
+
     return 0
 
 def reciprocal_rank(grades, k:int = 10, threshold=2):
+    """1 / rank of the first top-k grade at or above the threshold, 0 if there is none."""
     top_k = grades[:k]
 
     for position, grade in enumerate(top_k, start=1):
         if grade >= threshold:
             return 1 / position
-    
+
     return 0
 
 def precision_at_k(grades, k:int=10, threshold=2):
+    """Share of the top k at or above the threshold; always divides by k, even for shorter lists."""
     top_k = grades[:k]
     counts = 0
 
@@ -44,7 +46,7 @@ def load_judgments(path:Path):
     for index, row in judgments_csv.iterrows(): #loop over the df rows
         grade_text = row["grade"].strip().lower()
         if grade_text == "":
-            continue                
+            continue
         if grade_text == "x":
             value = 0
         else:
@@ -52,13 +54,16 @@ def load_judgments(path:Path):
         if value not in (0, 1, 2): #only 0, 1, 2 are real grades, anything else is a typo
             raise ValueError("bad grade " + repr(row["grade"]) + " in row " + str(index)
                              + ": seed " + row["seed_id"] + ", game " + row["game_id"])
-        key =(int(row["seed_id"]), int(row["game_id"]))
+        key = (int(row["seed_id"]), int(row["game_id"]))
         judgments[key] = value
 
     return judgments
 
 def grades_for(ranked_ids:list, seed_id:int, judgments:dict):
-    '''takes the judgement list and returns the grades only'''
+    '''takes the ranked game ids for one seed and returns their grades in the same order.
+
+    raises KeyError if a (seed, game) pair isn't in judgments (ungraded).
+    '''
 
     grades = []
 
@@ -69,17 +74,19 @@ def grades_for(ranked_ids:list, seed_id:int, judgments:dict):
     return grades
 
 def score_methods(recs_for_method:dict, seed_ids:list, judgments:dict, metric, k:int, threshold:int):
+    """One metric value per seed, in seed_ids order, for one method's recommendations."""
     method_scores = []
 
     for seed in seed_ids:
         ranked_ids = recs_for_method[str(seed)]            # str() because the JSON keys are text
-        grades = grades_for(ranked_ids, seed, judgments)    
+        grades = grades_for(ranked_ids, seed, judgments)
         value = metric(grades, k, threshold)
         method_scores.append(value)
 
     return method_scores
 
 def mean_and_se(values):
+    """Mean and standard error of the mean; se is 0.0 with fewer than 2 values."""
     n = len(values)
     mean = sum(values) / n
     if n < 2:
@@ -89,6 +96,7 @@ def mean_and_se(values):
 
 
 def results_table(recs, seed_ids, judgments, threshold, k=10):
+    """One row per method: mean and se of hit rate, MRR and precision over the seeds."""
     rows = []
     for method in recs:
         hits = score_methods(recs[method], seed_ids, judgments, hit_at_k, k, threshold)
@@ -125,6 +133,29 @@ def win_tie_loss(values_a, values_b):
         else:
             losses += 1
     return wins, ties, losses
+
+
+def seed_names(path):
+    """{seed_id: seed_name}, read from the judgments csv."""
+    names = {}
+    table = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+    for index, row in table.iterrows():
+        names[int(row["seed_id"])] = row["seed_name"]
+    return names
+
+
+def per_seed_table(recs, seed_ids, judgments, method_names, names, k=10, threshold=2):
+    """One row per seed: for each method, the strict hit (1/0) and the grades in ranked order."""
+    rows = []
+    for seed in seed_ids:
+        row = {"seed": names[seed]}
+        for method in method_names:
+            ranked_ids = recs[method][str(seed)]
+            grades = grades_for(ranked_ids, seed, judgments)
+            row[method + "_hit"] = hit_at_k(grades, k, threshold)
+            row[method + "_grades"] = str(grades)
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def run_report(group):
@@ -177,28 +208,6 @@ def run_report(group):
     print("per seed")
     print(table.to_string(index=False))
 
-def seed_names(path):
-    """{seed_id: seed_name}, read from the judgments csv."""
-    names = {}
-    table = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
-    for index, row in table.iterrows():
-        names[int(row["seed_id"])] = row["seed_name"]
-    return names
-
-
-def per_seed_table(recs, seed_ids, judgments, method_names, names, k=10, threshold=2):
-    """One row per seed: for each method, the strict hit (1/0) and the grades in ranked order."""
-    rows = []
-    for seed in seed_ids:
-        row = {"seed": names[seed]}
-        for method in method_names:
-            ranked_ids = recs[method][str(seed)]
-            grades = grades_for(ranked_ids, seed, judgments)
-            row[method + "_hit"] = hit_at_k(grades, k, threshold)
-            row[method + "_grades"] = str(grades)
-        rows.append(row)
-    return pd.DataFrame(rows)
-
 
 if __name__ == "__main__":
     group = "dev"
@@ -212,6 +221,5 @@ if __name__ == "__main__":
 
     try:
         run_report(group)
-       
     except KeyError as error:
         print("Missing grade for (seed, game):", error)

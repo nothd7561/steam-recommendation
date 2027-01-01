@@ -6,7 +6,7 @@ from pathlib import Path
 from sklearn.feature_extraction.text import TfidfTransformer, TfidfVectorizer
 import sqlite3, math, json
 from scipy.sparse import save_npz, load_npz
-from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS 
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
 file_dir = Path(__file__).resolve().parents[3]
 db_path = file_dir / "data" / "processed" / "games.db"
@@ -21,22 +21,22 @@ def join_texts(df:pd.DataFrame):
 
 def fit_text(df:pd.DataFrame):
     """Fit a TF-IDF vectorizer to the text column."""
-    vectorizer = TfidfVectorizer(max_features=10000, stop_words=STOP_WORDS) #create the object for the ifidf vectorizer
+    vectorizer = TfidfVectorizer(max_features=10000, stop_words=STOP_WORDS) #create the object for the tfidf vectorizer
 
     text_matrix = vectorizer.fit_transform(df["text"]) #fit the text column and transform it into a sparse matrix of TF-IDF features
     return vectorizer, text_matrix
 
 def load_clean_tags(db_path: Path):
-    """Returns a tuple of (app_id, tag, votes) from the tags_clean table."""
+    """Returns a list of (app_id, tag, votes) tuples from the tags_clean table."""
     conn = sqlite3.connect(db_path)
     with conn:
-        df = conn.execute("SELECT app_id, tag, votes FROM tags_clean").fetchall()
+        rows = conn.execute("SELECT app_id, tag, votes FROM tags_clean").fetchall()
     conn.close()
 
-    return df
+    return rows
 
 def load_attributes(db_path: Path):
-    """Load tables into a list of tuples"""
+    """Load the genre and category rows, each a list of (app_id, description) tuples."""
 
     conn = sqlite3.connect(db_path)
 
@@ -48,6 +48,7 @@ def load_attributes(db_path: Path):
     return genre_rows, categories_rows #both are a list of tuples
 
 def weights(vote, mode):
+    """Turn a tag's vote count into a weight: binary (1 or 0), raw votes, or sqrt of votes."""
     if mode == 'binary':
         return 1 if vote > 0 else 0
     elif mode == 'raw':
@@ -78,22 +79,25 @@ def build_attribute_dicts(genre_rows:list, category_rows:list):
 
     for game_id, description in category_rows:
         if game_id not in attribute_dict:
-                attribute_dict[game_id] = {}
+            attribute_dict[game_id] = {}
         if description.lower() in KEEP_CATEGORIES:
             attribute_dict[game_id]["category:" + description.lower()] = 1
 
     return attribute_dict
-        
+
 
 def build_tag_matrix(df, tag_dict):
-    """Build a tag matrix from the tag dictionary and the TF-IDF vectorizer."""
+    """Turn {app_id: {feature: weight}} into a TF-IDF matrix, one row per game in df order.
+
+    Uses DictVectorizer then TfidfTransformer; used for both the tags and the attrs blocks.
+    """
     ordered = [tag_dict.get(a, {}) for a in df.index]
 
     dv = DictVectorizer()
     tfidf = TfidfTransformer()
 
     counts = dv.fit_transform(ordered)
-    tag_matrix = tfidf.fit_transform(counts)    
+    tag_matrix = tfidf.fit_transform(counts)
 
     return dv, tfidf, tag_matrix
 
@@ -104,11 +108,11 @@ def build_features(db_path, tag_mode="binary"):
 
     tag_rows = load_clean_tags(db_path)
     tag_dict = build_tag_dicts(tag_rows, tag_mode)
-    dv, tfidf, tag_matrix = build_tag_matrix(df, tag_dict)
+    dv, _, tag_matrix = build_tag_matrix(df, tag_dict)
 
     genre_rows, category_rows = load_attributes(db_path)
     attr_dict = build_attribute_dicts(genre_rows, category_rows)
-    dv_a, tfidf_a, attr_matrix = build_tag_matrix(df, attr_dict)
+    dv_a, _, attr_matrix = build_tag_matrix(df, attr_dict)
 
     return {
         "app_ids": [int(a) for a in df.index],
@@ -149,6 +153,8 @@ def load_features(out_dir):
     attrs = load_npz(folder / "attrs.npz")
 
     return {"app_ids": app_ids, "text": text, "tags": tags, "attrs": attrs, "names": names}
+
+
 if __name__ == "__main__":
 
     out_dir = file_dir / "data" / "processed" / "features"
@@ -164,4 +170,4 @@ if __name__ == "__main__":
     print("app_ids equal:", loaded["app_ids"] == built["app_ids"])
     for name in ["text", "tags", "attrs"]:
         print(name, "names:", len(loaded["names"][name]), "columns:", loaded[name].shape[1])
-        print("names equal:", loaded["names"] == built["names"])
+    print("names equal:", loaded["names"] == built["names"])

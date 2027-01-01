@@ -8,7 +8,7 @@ from gamefeel.store.clean import load_clean_games
 
 SEEDS_PATH = file_dir / "eval" / "seeds.json"
 RECS_PATH = file_dir / "eval" / "recommendations.json"
-SHEET_PATH = file_dir / "eval" / "judgments.csv"   
+SHEET_PATH = file_dir / "eval" / "judgments.csv"
 COLUMNS = ["seed_id", "seed_name", "game_id", "game_name", "url", "grade"]
 
 
@@ -77,10 +77,9 @@ if __name__ == "__main__":
         recs = json.load(file)
 
     names = load_clean_games(db_path)["name"]
-    
 
     existing = load_existing_pairs(SHEET_PATH)
-    
+
     seed_ids = seeds["test"]
     methods = ["v1_combined", "tags_only", "popularity"]
     rows = build_rows(recs, seed_ids, names, existing, methods)

@@ -1,26 +1,10 @@
 """Stage A: collect game data from the Steam and SteamSpy APIs."""
-import pandas as pd
 from pathlib import Path
 from datetime import datetime, timezone
-import os, json, requests, time
+import json, requests, time
 from collections import Counter
 
 file_dir = Path(__file__).resolve().parents[3]
-csv_path = file_dir / "data" / "raw" / "game ids.csv"
-
-def csv_to_df(csv_path:Path):
-    """Load a CSV file into a pandas DataFrame."""
-
-    df = pd.read_csv(csv_path, index_col=0)
-
-    return df
-
-def get_game_ids(df: pd.DataFrame):
-    """Get a list of game IDs from a DataFrame."""
-
-    game_ids = df['id'].tolist()
-
-    return game_ids
 
 def get_with_retry(url:str, pause:float = 1.5):
     """Make a GET request to a URL with retries and exponential backoff."""
@@ -28,7 +12,7 @@ def get_with_retry(url:str, pause:float = 1.5):
     for attempt in range(1,6):
         try:
             response = requests.get(url, timeout=30)
-            time.sleep(pause)  # Sleep for 1.5 seconds between requests to avoid rate limiting
+            time.sleep(pause)  #wait pause seconds between requests to stay under the rate limit
             response.raise_for_status()  #raise an exception for HTTP errors
             return response
         
@@ -43,8 +27,7 @@ def get_with_retry(url:str, pause:float = 1.5):
 def fetch_one(game_id: int, raw_dir: Path, url: str, is_available, pause:float = 1.5):
     """Fetch game data from the API for a single game ID."""
 
-    path = raw_dir / f"{game_id}.json"
-    #establish the path to save the JSON file for the game data
+    path = raw_dir / f"{game_id}.json" #where this game's JSON file gets saved
 
     if path.exists(): #if the JSON file already exists, skip fetching the data
         print(f"Game ID {game_id} already exists. Skipping.")
@@ -56,8 +39,7 @@ def fetch_one(game_id: int, raw_dir: Path, url: str, is_available, pause:float =
         path.parent.mkdir(parents=True, exist_ok=True)
 
    
-    response = get_with_retry(url, pause)
-    #make the request to the Steam Store API for the given game ID, timeout after 30 seconds if no response is received
+    response = get_with_retry(url, pause) #request the url, get_with_retry handles the timeout and retries
 
     if response is None or response.status_code != 200:
         print(f"Failed to fetch data for game ID {game_id}. Status code: {response.status_code if response else 'No response'}")

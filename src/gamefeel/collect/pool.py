@@ -1,3 +1,4 @@
+"""Stage A: build the pool of game ids from the SteamSpy all pages."""
 import json
 from pathlib import Path
 
